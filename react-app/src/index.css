@@ -1,0 +1,11 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-display: 'Cinzel', serif;
+  --font-body: 'Crimson Pro', Georgia, serif;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+}
