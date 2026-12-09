@@ -46,6 +46,54 @@ function adventurerRaceLayer(raceId) {
       return {
         skinColor: ['84a867', '6b8f56', '57534e'],
       }
+    case 'warforged':
+      return {
+        skinColor: ['78716c', '57534e', '8a8f98'],
+        hairProbability: 0,
+        earringsProbability: 0,
+        glassesProbability: 0,
+      }
+    case 'goliath':
+      return {
+        skinColor: ['a8a29e', '9ca3af', '78716c'],
+        earringsProbability: 0,
+      }
+    case 'firbolg':
+      return {
+        skinColor: ['9fb4c7', '8aa1b1', 'a5b4c3'],
+      }
+    case 'tabaxi':
+      return {
+        skinColor: ['d6a35c', 'b7793d', '8b5a2b'],
+        glassesProbability: 0,
+      }
+    case 'triton':
+      return {
+        skinColor: ['5b9bd5', '4a8fb8', '6fb3c9'],
+      }
+    case 'drow':
+      return { skinColor: ['3b3355', '2e2a44', '4b4466'], hairColor: ['f5f5f4', 'e7e5e4'] }
+    case 'goblin':
+      return { skinColor: ['7a9a3a', '8aa84a', '6b8f2e'] }
+    case 'hobgoblin':
+      return { skinColor: ['c2552d', 'b45309', 'a3442a'] }
+    case 'bugbear':
+      return { skinColor: ['8b5a2b', '7c4a1e', '9a6a3a'] }
+    case 'lizardfolk':
+      return { skinColor: ['4d7c4a', '3f6b3c', '5f8f4f'], hairProbability: 0, earringsProbability: 0 }
+    case 'fire-genasi':
+      return { skinColor: ['7f1d1d', 'b45309', '9a3412'], hairColor: ['f97316', 'ef4444', 'facc15'] }
+    case 'earth-genasi':
+      return { skinColor: ['78716c', '8b7d6b', '6b5e4f'] }
+    case 'minotaur':
+      return { skinColor: ['6b4423', '5a3a1e', '7c5230'], glassesProbability: 0 }
+    case 'satyr':
+      return { skinColor: ['e0b48a', 'd9a066', 'c98d5a'] }
+    case 'aasimar':
+      return {
+        skinColor: ['f5deb3', 'f2d3a0', 'e9c98f'],
+        hairColor: ['f5f5f4', 'fde68a', 'e7e5e4'],
+      }
     default:
       return {}
   }

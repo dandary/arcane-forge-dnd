@@ -1,4 +1,4 @@
-import { useMemo, useState, useCallback, useEffect } from 'react'
+import { useMemo, useState } from 'react'
 import {
   ABILITIES,
   ABILITY_LABELS,
@@ -19,6 +19,8 @@ import {
   roll4d6DropLowest,
   racialBonuses,
   computeAc,
+  flexOptionsFor,
+  flexDefaultsFor,
 } from './lib/mechanics'
 import {
   buildPortraitDataUri,
@@ -38,16 +40,23 @@ const STANDARD_PRESET = {
 
 const PB_START = Object.fromEntries(ABILITIES.map((a) => [a, 8]))
 
-function pickFlexDefaults() {
-  return ['dex', 'con']
-}
-
-function skillPoolFor(classDef, bgDef) {
-  const bgSet = new Set(bgDef.skills)
+function skillPoolFor(classDef, bgDef, raceDef) {
+  const bgSet = new Set([...bgDef.skills, ...(raceDef?.skills ?? [])])
   const primary = classDef.skills.filter((s) => !bgSet.has(s))
   if (primary.length >= classDef.skillCount) return primary
   const allKeys = SKILL_LIST.map((s) => s.key)
   return [...new Set([...primary, ...allKeys])]
+}
+
+/** Оставляет допустимые навыки и добирает недостающие до нужного количества. */
+function fillClassSkills(pool, count, prevSel) {
+  const allowed = new Set(pool)
+  const next = prevSel.filter((k) => allowed.has(k)).slice(0, count)
+  for (const k of pool) {
+    if (next.length >= count) break
+    if (!next.includes(k)) next.push(k)
+  }
+  return next
 }
 
 function assignStandardSwap(prev, ability, newVal) {
@@ -102,7 +111,7 @@ export default function App() {
   const [classId, setClassId] = useState('fighter')
   const [backgroundId, setBackgroundId] = useState('soldier')
   const [armorId, setArmorId] = useState('chain-shirt')
-  const [halfElfFlex, setHalfElfFlex] = useState(pickFlexDefaults)
+  const [halfElfFlex, setHalfElfFlex] = useState(() => flexDefaultsFor(RACES.find((r) => r.id === 'half-elf')))
   const [classSkills, setClassSkills] = useState([])
   const [portraitSeed, setPortraitSeed] = useState(() =>
     identityPortraitSeed('', 'high-elf', 'fighter', 'soldier'),
@@ -113,11 +122,9 @@ export default function App() {
   const bg = BACKGROUNDS.find((b) => b.id === backgroundId) ?? BACKGROUNDS[0]
   const armor = ARMOR.find((a) => a.id === armorId) ?? ARMOR[0]
 
-  const flexForRace = race.id === 'half-elf' ? halfElfFlex : []
-
   const racial = useMemo(
-    () => racialBonuses(race, flexForRace),
-    [race, flexForRace],
+    () => racialBonuses(race, race.flexible ? halfElfFlex : []),
+    [race, halfElfFlex],
   )
 
   const finalScores = useMemo(() => {
@@ -131,17 +138,16 @@ export default function App() {
   const pbTotal = useMemo(() => totalPointBuyCost(baseAbilities), [baseAbilities])
   const pbValid = pbTotal <= 27
 
-  const pool = useMemo(() => skillPoolFor(cls, bg), [cls, bg])
+  const pool = useMemo(() => skillPoolFor(cls, bg, race), [cls, bg, race])
 
-  const syncClassSkills = useCallback(
-    (nextPool, count, prevSel) => {
-      const allowed = new Set(nextPool)
-      const kept = prevSel.filter((k) => allowed.has(k))
-      if (kept.length >= count) return kept.slice(0, count)
-      return kept
-    },
-    [],
-  )
+  // При смене класса, предыстории или расы набор доступных навыков меняется:
+  // пересчитываем выбор прямо во время рендера (без useEffect).
+  const skillKey = `${classId}|${backgroundId}|${raceId}`
+  const [skillKeySeen, setSkillKeySeen] = useState(null)
+  if (skillKeySeen !== skillKey) {
+    setSkillKeySeen(skillKey)
+    setClassSkills((prev) => fillClassSkills(pool, cls.skillCount, prev))
+  }
 
   const toggleClassSkill = (key) => {
     setClassSkills((prev) => {
@@ -152,30 +158,15 @@ export default function App() {
     })
   }
 
-  useEffect(() => {
-    const c = CLASSES.find((x) => x.id === classId) ?? CLASSES[0]
-    const b = BACKGROUNDS.find((x) => x.id === backgroundId) ?? BACKGROUNDS[0]
-    const p = skillPoolFor(c, b)
-    setClassSkills((prev) => {
-      let next = syncClassSkills(p, c.skillCount, prev)
-      if (next.length < c.skillCount) {
-        const add = p.filter((k) => !next.includes(k))
-        for (let i = 0; i < add.length && next.length < c.skillCount; i++)
-          next = [...next, add[i]]
-      }
-      return next
-    })
-  }, [classId, backgroundId, syncClassSkills])
-
   const pb = 2
   const skillProficiency = useMemo(() => {
-    const s = new Set([...bg.skills, ...classSkills])
+    const s = new Set([...bg.skills, ...(race.skills ?? []), ...classSkills])
     return s
-  }, [bg.skills, classSkills])
+  }, [bg.skills, race.skills, classSkills])
 
   const ac = useMemo(
-    () => computeAc(armor, finalScores.dex),
-    [armor, finalScores.dex],
+    () => computeAc(armor, finalScores.dex, race),
+    [armor, finalScores.dex, race],
   )
 
   const maxHp = Math.max(1, cls.hitDie + abilityMod(finalScores.con))
@@ -223,7 +214,7 @@ export default function App() {
     }
   }
 
-  const halfElfFlexOptions = ABILITIES.filter((a) => a !== 'cha')
+  const halfElfFlexOptions = flexOptionsFor(race)
 
   return (
     <div className="min-h-screen bg-zinc-950 text-stone-200">
@@ -327,9 +318,9 @@ export default function App() {
             <select
               value={raceId}
               onChange={(e) => {
+                const nextRace = RACES.find((r) => r.id === e.target.value)
                 setRaceId(e.target.value)
-                if (e.target.value === 'half-elf')
-                  setHalfElfFlex(pickFlexDefaults())
+                if (nextRace?.flexible) setHalfElfFlex(flexDefaultsFor(nextRace))
               }}
               className="mt-1 w-full rounded-lg border border-stone-700 bg-stone-950/80 px-3 py-2.5 font-body text-stone-200 outline-none focus:border-amber-600/50"
             >
@@ -340,21 +331,39 @@ export default function App() {
               ))}
             </select>
             <p className="mt-2 text-sm italic text-violet-300/70">{race.tagline}</p>
+            {race.description && (
+              <p className="mt-3 text-sm leading-relaxed text-stone-300/90">
+                {race.description}
+              </p>
+            )}
+            <p className="mt-3 text-xs text-stone-500">
+              Скорость {race.speed} фт. ·{' '}
+              {Object.entries(race.bonuses)
+                .map(([k, v]) => `${ABILITY_LABELS[k]} +${v}`)
+                .join(', ')}
+              {race.flexible ? ` · +1 на выбор ×${race.flexible}` : ''}
+            </p>
             <ul className="mt-3 list-inside list-disc space-y-1 text-sm text-stone-400">
               {race.features.map((f) => (
                 <li key={f}>{f}</li>
               ))}
             </ul>
 
-            {race.id === 'half-elf' && (
+            {race.flexible > 0 && (
               <div className="mt-4 rounded-lg border border-violet-800/40 bg-violet-950/30 p-4">
-                <p className="text-sm text-stone-300">
-                  Полуэльф: +2 Харизма и +1 к двум{' '}
-                  <span className="text-violet-200">разным</span> характеристикам
-                  (нельзя дважды выбрать одну и ту же строку бонуса).
-                </p>
+                {race.flexible === 2 ? (
+                  <p className="text-sm text-stone-300">
+                    {race.name}: +1 к двум{' '}
+                    <span className="text-violet-200">разным</span> характеристикам
+                    (нельзя дважды выбрать одну и ту же строку бонуса).
+                  </p>
+                ) : (
+                  <p className="text-sm text-stone-300">
+                    {race.name}: +1 к одной характеристике на выбор.
+                  </p>
+                )}
                 <div className="mt-3 flex flex-wrap gap-3">
-                  {[0, 1].map((i) => (
+                  {Array.from({ length: race.flexible }, (_, i) => i).map((i) => (
                     <select
                       key={i}
                       value={halfElfFlex[i] ?? ''}
@@ -376,7 +385,7 @@ export default function App() {
                     </select>
                   ))}
                 </div>
-                {halfElfFlex[0] && halfElfFlex[1] && halfElfFlex[0] === halfElfFlex[1] && (
+                {race.flexible === 2 && halfElfFlex[0] && halfElfFlex[1] && halfElfFlex[0] === halfElfFlex[1] && (
                   <p className="mt-2 text-sm text-red-400">
                     Выбери две разные характеристики для гибких бонусов +1.
                   </p>
@@ -569,12 +578,19 @@ export default function App() {
               <p className="mt-1 text-sm text-stone-500">
                 Предыстория даёт{' '}
                 <span className="text-stone-300">{bg.skills.length}</span>{' '}
-                фиксированных навыка. Выбери{' '}
+                фиксированных навыка
+                {race.skills?.length ? (
+                  <>
+                    , раса — ещё{' '}
+                    <span className="text-stone-300">{race.skills.length}</span>
+                  </>
+                ) : null}
+                . Выбери{' '}
                 <span className="text-amber-200">{cls.skillCount}</span> из списка
                 класса (пересечения с предысторией исключены из выбора).
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
-                {bg.skills.map((k) => {
+                {[...bg.skills, ...(race.skills ?? []).filter((k) => !bg.skills.includes(k))].map((k) => {
                   const sk = SKILL_LIST.find((s) => s.key === k)
                   return (
                     <span

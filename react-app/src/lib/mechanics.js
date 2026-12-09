@@ -32,7 +32,22 @@ export function rollSixScores() {
   return scores
 }
 
-/** Merge racial bonuses + optional half-elf flexible +1/+1 */
+/** Порядок, в котором подставляются гибкие +1 по умолчанию. */
+const FLEX_PRIORITY = ['dex', 'con', 'str', 'wis', 'int', 'cha']
+
+/** Характеристики, доступные для гибкого +1 (кроме тех, что уже дают фиксированный бонус расы). */
+export function flexOptionsFor(race) {
+  const fixed = Object.keys(race?.bonuses ?? {})
+  return ABILITIES.filter((a) => !fixed.includes(a))
+}
+
+/** Гибкие бонусы по умолчанию: полуэльф — ЛВК и ТЕЛ, кованый — ЛВК. */
+export function flexDefaultsFor(race) {
+  const allowed = flexOptionsFor(race)
+  return FLEX_PRIORITY.filter((a) => allowed.includes(a)).slice(0, race?.flexible ?? 0)
+}
+
+/** Merge racial bonuses + optional flexible +1 (полуэльф, кованый) */
 export function racialBonuses(race, halfElfExtras = []) {
   const out = { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 }
   if (!race) return out
@@ -41,8 +56,9 @@ export function racialBonuses(race, halfElfExtras = []) {
   })
   if (race.flexible && halfElfExtras.length) {
     const seen = new Set()
-    halfElfExtras.forEach((ab) => {
-      if (ab && ABILITIES.includes(ab) && !seen.has(ab)) {
+    const allowed = flexOptionsFor(race)
+    halfElfExtras.slice(0, race.flexible).forEach((ab) => {
+      if (ab && allowed.includes(ab) && !seen.has(ab)) {
         seen.add(ab)
         out[ab] += 1
       }
@@ -51,10 +67,20 @@ export function racialBonuses(race, halfElfExtras = []) {
   return out
 }
 
-export function computeAc(armor, dexScore) {
-  if (!armor) return 10 + abilityMod(dexScore)
+/**
+ * КБ = доспех + Ловкость (с ограничением доспеха) + расовый бонус (кованый).
+ * Без доспеха раса с естественной бронёй (людоящер) берёт лучшее из 10 и её значения.
+ */
+export function computeAc(armor, dexScore, race = null) {
   const dexMod = abilityMod(dexScore)
-  const capped =
-    armor.dexCap === null ? dexMod : Math.min(dexMod, armor.dexCap)
-  return armor.baseAc + capped
+  const unarmored = !armor || armor.id === 'none'
+  let base
+  if (unarmored) {
+    base = Math.max(10, race?.naturalArmor ?? 10) + dexMod
+  } else {
+    const capped =
+      armor.dexCap === null ? dexMod : Math.min(dexMod, armor.dexCap)
+    base = armor.baseAc + capped
+  }
+  return base + (race?.acBonus ?? 0)
 }

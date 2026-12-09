@@ -92,6 +92,61 @@ export function RacePortraitOverlay({ raceId }) {
     )
   }
 
+  if (raceId === 'warforged') {
+    return (
+      <SvgShell>
+        <g fill="none" stroke="#1c1917" strokeWidth="0.7" opacity={0.75}>
+          <path d="M50 14 L50 34" />
+          <path d="M30 40 Q50 34 70 40" />
+          <path d="M34 62 Q50 68 66 62" />
+        </g>
+        <g fill="#d6d3d1" stroke="#292524" strokeWidth="0.3">
+          <circle cx="33" cy="42" r="1.3" />
+          <circle cx="67" cy="42" r="1.3" />
+          <circle cx="37" cy="64" r="1.1" />
+          <circle cx="63" cy="64" r="1.1" />
+        </g>
+      </SvgShell>
+    )
+  }
+
+  if (raceId === 'tabaxi') {
+    return (
+      <SvgShell>
+        <path d="M26 34 L22 8 L40 24 Z" fill="#b7793d" stroke="#3f2a14" strokeWidth="0.5" />
+        <path d="M74 34 L78 8 L60 24 Z" fill="#b7793d" stroke="#3f2a14" strokeWidth="0.5" />
+        <path d="M27 29 L25 14 L35 24 Z" fill="#f4c2a1" opacity="0.8" />
+        <path d="M73 29 L75 14 L65 24 Z" fill="#f4c2a1" opacity="0.8" />
+      </SvgShell>
+    )
+  }
+
+  if (raceId === 'minotaur') {
+    return (
+      <SvgShell>
+        <path d="M30 30 Q10 26 8 10 Q18 22 34 24 Z" fill="#f5f5dc" stroke="#44403c" strokeWidth="0.5" />
+        <path d="M70 30 Q90 26 92 10 Q82 22 66 24 Z" fill="#f5f5dc" stroke="#44403c" strokeWidth="0.5" />
+      </SvgShell>
+    )
+  }
+
+  if (raceId === 'satyr') {
+    return (
+      <SvgShell>
+        <path d="M36 26 Q30 12 36 6 Q36 16 40 24 Z" fill="#a8a29e" stroke="#44403c" strokeWidth="0.4" />
+        <path d="M64 26 Q70 12 64 6 Q64 16 60 24 Z" fill="#a8a29e" stroke="#44403c" strokeWidth="0.4" />
+      </SvgShell>
+    )
+  }
+
+  if (raceId === 'aasimar') {
+    return (
+      <SvgShell>
+        <ellipse cx="50" cy="9" rx="17" ry="3.5" fill="none" stroke="#fde68a" strokeWidth="1.2" opacity="0.85" />
+      </SvgShell>
+    )
+  }
+
   if (raceId === 'dragonborn') {
     return (
       <SvgShell>
