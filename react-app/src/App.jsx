@@ -144,6 +144,8 @@ export default function App() {
   // пересчитываем выбор прямо во время рендера (без useEffect).
   const skillKey = `${classId}|${backgroundId}|${raceId}`
   const [skillKeySeen, setSkillKeySeen] = useState(null)
+  // Результат копирования: null | { ok: true } | { ok: false, text }
+  const [copyStatus, setCopyStatus] = useState(null)
   if (skillKeySeen !== skillKey) {
     setSkillKeySeen(skillKey)
     setClassSkills((prev) => fillClassSkills(pool, cls.skillCount, prev))
@@ -207,10 +209,14 @@ export default function App() {
       'Черты расы и заметки:',
       ...race.features.map((f) => `  • ${f}`),
     ]
+    const text = lines.join('\n')
     try {
-      await navigator.clipboard.writeText(lines.join('\n'))
+      await navigator.clipboard.writeText(text)
+      setCopyStatus({ ok: true })
     } catch {
-      /* ignore */
+      // Буфер обмена недоступен (нет разрешения, HTTP, старый браузер) —
+      // показываем текст, чтобы его можно было скопировать вручную.
+      setCopyStatus({ ok: false, text })
     }
   }
 
@@ -251,6 +257,7 @@ export default function App() {
             <div className="flex shrink-0 flex-col items-center gap-3 md:w-[200px]">
               <div
                 className="relative rounded-xl border-2 border-amber-800/45 bg-gradient-to-br from-stone-950 to-black p-2 shadow-[inset_0_2px_12px_rgba(0,0,0,0.65)] ring-1 ring-amber-600/25"
+                role="img"
                 aria-label="Предпросмотр портрета"
               >
                 <CharacterPortrait
@@ -293,10 +300,11 @@ export default function App() {
               </p>
             </div>
             <div className="min-w-0 flex-1">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-stone-500">
+              <label htmlFor="hero-name" className="block text-xs font-semibold uppercase tracking-wider text-stone-500">
                 Имя героя
               </label>
               <input
+                id="hero-name"
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -312,10 +320,11 @@ export default function App() {
             <h2 className="font-display text-xl font-semibold text-amber-100/95">
               Происхождение и кровь
             </h2>
-            <label className="mt-4 block text-xs font-semibold uppercase tracking-wider text-stone-500">
+            <label htmlFor="race" className="mt-4 block text-xs font-semibold uppercase tracking-wider text-stone-500">
               Раса
             </label>
             <select
+              id="race"
               value={raceId}
               onChange={(e) => {
                 const nextRace = RACES.find((r) => r.id === e.target.value)
@@ -366,6 +375,7 @@ export default function App() {
                   {Array.from({ length: race.flexible }, (_, i) => i).map((i) => (
                     <select
                       key={i}
+                      aria-label={`Расовый бонус +1, выбор ${i + 1}`}
                       value={halfElfFlex[i] ?? ''}
                       onChange={(e) => {
                         const v = e.target.value
@@ -393,10 +403,11 @@ export default function App() {
               </div>
             )}
 
-            <label className="mt-6 block text-xs font-semibold uppercase tracking-wider text-stone-500">
+            <label htmlFor="class" className="mt-6 block text-xs font-semibold uppercase tracking-wider text-stone-500">
               Класс
             </label>
             <select
+              id="class"
               value={classId}
               onChange={(e) => setClassId(e.target.value)}
               className="mt-1 w-full rounded-lg border border-stone-700 bg-stone-950/80 px-3 py-2.5 font-body text-stone-200 outline-none focus:border-amber-600/50"
@@ -409,10 +420,11 @@ export default function App() {
             </select>
             <p className="mt-2 text-sm text-amber-200/60">{cls.epithet}</p>
 
-            <label className="mt-6 block text-xs font-semibold uppercase tracking-wider text-stone-500">
+            <label htmlFor="background" className="mt-6 block text-xs font-semibold uppercase tracking-wider text-stone-500">
               Предыстория
             </label>
             <select
+              id="background"
               value={backgroundId}
               onChange={(e) => setBackgroundId(e.target.value)}
               className="mt-1 w-full rounded-lg border border-stone-700 bg-stone-950/80 px-3 py-2.5 font-body text-stone-200 outline-none focus:border-amber-600/50"
@@ -473,6 +485,7 @@ export default function App() {
                   </span>
                   {abilityMethod === 'standard' && (
                     <select
+                      aria-label={`Значение: ${ABILITY_LABELS[a]}`}
                       value={baseAbilities[a]}
                       onChange={(e) =>
                         setBaseAbilities((prev) =>
@@ -632,10 +645,11 @@ export default function App() {
             </div>
 
             <div className="lg:w-72">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-stone-500">
+              <label htmlFor="armor" className="block text-xs font-semibold uppercase tracking-wider text-stone-500">
                 Доспех (для КБ)
               </label>
               <select
+                id="armor"
                 value={armorId}
                 onChange={(e) => setArmorId(e.target.value)}
                 className="mt-1 w-full rounded-lg border border-stone-700 bg-stone-950/80 px-3 py-2.5 text-sm outline-none focus:border-amber-600/50"
@@ -718,7 +732,11 @@ export default function App() {
               <h3 className="mt-6 font-display text-sm font-semibold uppercase tracking-widest text-stone-500">
                 Навыки
               </h3>
-              <ul className="mt-3 max-h-56 space-y-1 overflow-auto pr-2 text-sm">
+              <ul
+                tabIndex={0}
+                aria-label="Навыки"
+                className="mt-3 max-h-56 space-y-1 overflow-auto rounded pr-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-amber-600/60"
+              >
                 {SKILL_LIST.map((sk) => {
                   const prof = skillProficiency.has(sk.key)
                   const bonus =
@@ -748,14 +766,32 @@ export default function App() {
             >
               Копировать лист (текст)
             </button>
-            <span className="self-center text-xs text-stone-600">
+            <span className="self-center text-xs text-stone-400">
               Текст попадёт в буфер обмена — для Discord, ВТТ или запасной свиток.
             </span>
+            <p role="status" className="w-full text-sm">
+              {copyStatus?.ok && <span className="text-emerald-400">Лист скопирован в буфер обмена.</span>}
+              {copyStatus && !copyStatus.ok && (
+                <span className="text-red-400">
+                  Не удалось скопировать автоматически — выделите текст ниже и скопируйте вручную.
+                </span>
+              )}
+            </p>
+            {copyStatus && !copyStatus.ok && (
+              <textarea
+                readOnly
+                aria-label="Текст листа персонажа"
+                value={copyStatus.text}
+                onFocus={(e) => e.target.select()}
+                rows={12}
+                className="w-full rounded-lg border border-stone-700 bg-black/50 p-3 font-mono text-xs text-stone-200"
+              />
+            )}
           </div>
         </Panel>
       </main>
 
-      <footer className="relative border-t border-stone-900 py-8 text-center text-xs text-stone-600">
+      <footer className="relative border-t border-stone-900 py-8 text-center text-xs text-stone-400">
         Любительский помощник для игры · не связан с Wizards of the Coast. Для героических
         историй за вашим столом.
       </footer>
